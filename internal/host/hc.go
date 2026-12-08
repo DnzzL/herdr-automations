@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -180,7 +181,28 @@ func hcArgv(a config.Automation) ([]string, error) {
 		return nil, fmt.Errorf("agent %q cannot take its prompt under backend: hc yet", a.Agent)
 	}
 	argv := append([]string{a.Agent}, agentArgs(a)...)
-	return append(argv, config.PromptArgs(a.Agent, a.Prompt)...), nil
+	argv = append(argv, config.PromptArgs(a.Agent, a.Prompt)...)
+	return append(envPrefix(a.Env), argv...), nil
+}
+
+// envPrefix is `env K=V ...` with sorted keys, or nothing. hc run has no
+// --env flag, so the agent is launched through env(1). "$PATH" in a value is
+// this process's PATH, expanded once here.
+func envPrefix(env map[string]string) []string {
+	if len(env) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(env))
+	for k := range env {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	prefix := []string{"env"}
+	for _, k := range keys {
+		v := strings.NewReplacer("${PATH}", os.Getenv("PATH"), "$PATH", os.Getenv("PATH")).Replace(env[k])
+		prefix = append(prefix, k+"="+v)
+	}
+	return prefix
 }
 
 var appSlugRe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)

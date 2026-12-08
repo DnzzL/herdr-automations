@@ -180,6 +180,15 @@ screens itself, runs them all. `workflow:` and `session:`
 belong to the TUI and are refused too. A daemon started by a TUI session still exits
 with the last one under `backend: herdr`; the login service never does.
 
+hc launches the agent without your shell's setup, so an agent whose shebang is
+`#!/usr/bin/env node` (pi, claude, codex…) installed through nvm, fnm, volta or asdf dies
+with `env: node: No such file or directory` (exit 127). Give the entry an `env:` map: each
+value is passed as-is, and `$PATH` in it is replaced once, at launch, by the scheduler's
+`PATH`. It runs the agent as `env K=V … agent …`, keys sorted. Names can't be empty or
+contain `=` or whitespace, and values are absolute (no `~`). `env:` is refused, as a
+diagnostic on that entry, under `backend: herdr`, with `template:` and on Windows, which
+has no `env` command.
+
 ### Windows (community)
 
 On Windows, herdr-automations is the desktop app's backend and nothing else. In
@@ -293,6 +302,7 @@ automations:
     prompt: "…"                   # OR workflow: <name>  (delegates to hwf run)
     mcp_config: ~/.config/mcp/github.json   # optional MCP servers JSON file; see below
     agent_args: ["--verbose"]               # optional, verbatim agent flags
+    env: {PATH: "/Users/me/.nvm/versions/node/v22/bin:$PATH"}   # optional, hc only, not Windows; see below
     timeout_minutes: 60           # optional bound on the run
     catch_up_minutes: 120         # how late a sleep-delayed run may still start; -1 never
     close_workspace: on-success   # optional: close a done run's workspace; never (default)
@@ -463,6 +473,8 @@ Design decisions live in [`docs/adr/`](docs/adr/); the app backend is
 [ADR 0011](docs/adr/0011-the-app-backend.md).
 
 ## Known gaps
+
+- **`env:`** is tested through the argv only; not run against a real macOS nvm install.
 
 - **Overlap guard is per process** — `▶` in the panel starts a separate process, which
   does not see a scheduled run of the same automation already working, so both can run

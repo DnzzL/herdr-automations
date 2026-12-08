@@ -242,3 +242,19 @@ func TestHCCloseCountsATerminalAlreadyGoneAsClosed(t *testing.T) {
 		t.Fatalf("want nil for a terminal already gone, got %v", err)
 	}
 }
+
+// A node-shebang agent needs node's dir on hc's PATH: env sets it up, sorted
+// so the argv is deterministic, with $PATH meaning the scheduler's PATH.
+func TestHCProvisionPrefixesTheAgentWithItsEnv(t *testing.T) {
+	t.Setenv("PATH", "/usr/bin")
+	f := &fakeHC{}
+	a := hcAutomation()
+	a.Agent, a.Model = "pi", ""
+	a.Env = map[string]string{"PATH": "/n/bin:$PATH", "B": "x y", "A": "1"}
+	if _, err := newHCTest(f).Provision(a); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(f.argv, "|"); got != "env|A=1|B=x y|PATH=/n/bin:/usr/bin|pi|Triage the issues" {
+		t.Fatalf("argv %q", got)
+	}
+}

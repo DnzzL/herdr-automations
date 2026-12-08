@@ -37,6 +37,7 @@ automations:
       draft replies for the ones needing more info.
     mcp_config: ~/.config/mcp/github.json   # optional → passed as --mcp-config
     agent_args: ["--verbose"]               # optional, verbatim agent flags
+    # env: {PATH: "/path/to/node/bin:$PATH"}  # hc only, not Windows: set in the agent's process
     timeout_minutes: 60           # optional, default 60
     catch_up_minutes: 120         # optional: how late a sleep-delayed run may start; -1 never
     # close_workspace: on-success # close a done run's workspace (not with existing); default never
@@ -65,6 +66,10 @@ Exactly one of `prompt` / `workflow` is required.
   agent defaults to. Match the model to the job: a summary or a triage pass is
   not a reason to reach for the most expensive one. Any other kind must use
   `agent_args` — a `model` on those fails to load.
+- `env:` (string map, hc backend only, never on Windows or with `template:`) sets
+  variables for the agent. Use it when a run exits 127 with `env: node: No such file or
+  directory`: `env: {PATH: "/abs/path/to/node/bin:$PATH"}`. `$PATH` expands once at
+  launch; no `~`.
 - Automations due at the same minute **all start**: Herdr is a multi-agent
   runtime and nothing here serialises. `herdr-automations list` reports the
   overlaps; stagger the crons if running them at once is not what you want.

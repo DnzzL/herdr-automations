@@ -578,3 +578,44 @@ func TestLoadGateIsAnArgvListAndMayNotBeEmpty(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvLoadsUnderHC(t *testing.T) {
+	onPlatform(t, "linux")
+	withConfig(t, `backend: hc
+automations:
+  - {name: t, cron: "@daily", repo: /x, prompt: p, agent: pi, env: {PATH: "/n/bin:$PATH"}}
+`)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Invalid) != 0 || cfg.Automations[0].Env["PATH"] != "/n/bin:$PATH" {
+		t.Fatalf("got %+v %+v", cfg.Invalid, cfg.Automations)
+	}
+}
+
+func TestEnvRejectsABadNameOrABackendThatCannotUseIt(t *testing.T) {
+	cases := map[string]struct{ platform, head, env, want string }{
+		"empty key":  {"linux", "backend: hc\n", `{"": v}`, "env"},
+		"equals":     {"linux", "backend: hc\n", `{"A=B": v}`, "env"},
+		"whitespace": {"linux", "backend: hc\n", `{"A B": v}`, "env"},
+		"herdr":      {"linux", "backend: herdr\n", `{A: v}`, "backend: hc"},
+		"windows":    {"windows", "backend: hc\n", `{A: v}`, "windows"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			onPlatform(t, c.platform)
+			withConfig(t, c.head+`automations:
+  - {name: t, cron: "@daily", repo: /x, prompt: p, env: `+c.env+`}
+  - {name: ok, cron: "@daily", repo: /x, prompt: p}
+`)
+			cfg, err := Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(cfg.Invalid) != 1 || !strings.Contains(cfg.Invalid[0].Message, c.want) || len(cfg.Automations) != 1 {
+				t.Fatalf("got %+v", cfg.Invalid)
+			}
+		})
+	}
+}
