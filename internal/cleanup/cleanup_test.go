@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -301,8 +302,11 @@ func TestReposForFollowsTheEffectiveBackend(t *testing.T) {
 	if _, ok := reposFor(&config.Config{Backend: config.BackendHC}).(hcRepos); !ok {
 		t.Error("backend hc must use hcRepos")
 	}
-	if _, ok := reposFor(&config.Config{Backend: config.BackendHerdr}).(gitRepos); !ok {
-		t.Error("backend herdr must keep gitRepos")
+	// Windows has no Herdr TUI: Effective() is hc whatever the file says.
+	if runtime.GOOS != "windows" {
+		if _, ok := reposFor(&config.Config{Backend: config.BackendHerdr}).(gitRepos); !ok {
+			t.Error("backend herdr must keep gitRepos")
+		}
 	}
 }
 
@@ -428,4 +432,24 @@ func TestHCClassifiesTheIssueTable(t *testing.T) {
 			t.Errorf("%s should remain:\n%s", b, have)
 		}
 	}
+}
+
+func TestHCOpenWorktreeSeenThroughAnotherSpelling(t *testing.T) {
+	// hc may report a folder in a form git does not print (8.3 names, links).
+	repo, wt := hcRepo(t)
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(wt["auto/t-4"], link); err != nil {
+		t.Skip("cannot symlink here:", err)
+	}
+	r := hcRepos{live: func() ([]string, error) { return []string{link}, nil }}
+	plan, err := scan(cfgOf(repo), r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range plan.Kept {
+		if c.Branch == "auto/t-4" && c.Verdict == KeptOpen {
+			return
+		}
+	}
+	t.Fatalf("auto/t-4 must be kept open, plan = %+v", plan)
 }

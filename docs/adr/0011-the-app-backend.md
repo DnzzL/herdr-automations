@@ -20,7 +20,9 @@ the window closed.
    `backend: herdr | hc | auto` picks one (`auto`: hc when `hc server status`
    answers). Unset means herdr: a file written before backends existed keeps
    running where it did, rather than moving to the app on upgrade. The runner,
-   schedule, history and cleanup do not change.
+   schedule and history do not change. Cleanup keeps its rules but reads worktrees
+   from git and "open" from `hc ls`, and is stricter: dirty worktrees are kept and
+   a branch lands only if every commit is on another branch or remote (#36).
 2. **The hc host copies the app's own "New worktree…".** `git worktree add`
    into `~/.herdr/worktrees/<repo>/<slug(branch)>`, then
    `hc run --bg --keep --no-parent --label herdr.space=<new id> --label

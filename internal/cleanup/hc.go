@@ -42,9 +42,15 @@ func (r hcRepos) Worktrees(repo string) ([]herdr.Worktree, error) {
 		return nil, err
 	}
 	list := parsePorcelain(out)
+	// hc and git may print the same folder differently (Windows 8.3 short
+	// names, symlinks); resolve both sides, or an open space reads as closed.
+	for i := range live {
+		live[i] = resolved(live[i])
+	}
 	for i := range list {
+		root := resolved(list[i].Path)
 		for _, d := range live {
-			if pathInside(list[i].Path, d, hostIsCaseFolding()) {
+			if pathInside(root, d, hostIsCaseFolding()) {
 				list[i].OpenWorkspaceID = "live terminal"
 				break
 			}
@@ -115,6 +121,15 @@ func parsePorcelain(out string) []herdr.Worktree {
 		list[i].IsLinkedWorktree = i > 0
 	}
 	return list
+}
+
+// resolved is p with symlinks and short names expanded; p itself when it no
+// longer exists.
+func resolved(p string) string {
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	return p
 }
 
 func hostIsCaseFolding() bool { return runtime.GOOS == "windows" || runtime.GOOS == "darwin" }

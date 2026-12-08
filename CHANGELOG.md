@@ -11,6 +11,13 @@ What changed for someone using the plugin. Dates are release dates.
   file or directory` (exit 127) for agents installed through nvm, fnm, volta or
   asdf (#37).
 
+### Fixed
+
+- `cleanup` works under `backend: hc` (and on Windows), where it used to fail asking a
+  Herdr server that isn't there. It counts a worktree as open when a live `hc` terminal
+  sits inside it, keeps worktrees with uncommitted changes, and removes nothing if `hc`
+  cannot answer. Thanks to 3leg0ocat (#36).
+
 ## v0.14.0 — 2026-11-21
 
 ### Added
