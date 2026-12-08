@@ -386,7 +386,7 @@ permissions Herdr gives it. So the honest statement is about the scheduler, and 
 agent's own posture is Herdr's to describe.
 
 - **Writes to two places** — the plugin config dir (`herdr plugin config-dir dnzzl.automations`) and `~/.local/state/herdr/plugins/dnzzl.automations` for the run log. Nothing else on disk is touched by the plugin itself
-- **Creates git worktrees and branches** in the repos you name, `auto/<name>-<timestamp>`. It never removes one on its own — `herdr-automations cleanup` is the only thing that deletes, it asks first, and it only touches `auto/` branches already contained in your default branch
+- **Creates git worktrees and branches** in the repos you name, `auto/<name>-<timestamp>`. It never removes one on its own — `herdr-automations cleanup` is the only thing that deletes, it asks first, and it only touches `auto/` branches whose work already landed
 - **Opens no ports**, phones nothing home, and downloads nothing at runtime — the only network access is `herdr plugin install` (or `install.ps1` on Windows) fetching a checksum-verified release binary
 - **Raises a Herdr toast** on a failed run, a missed run, or a broken `automations.yaml` entry — in every running Herdr session: a panel inside the Herdr window, not an OS notification, and not sent anywhere
 - **`herdr plugin uninstall`** removes the plugin and leaves your config and history where they are
@@ -436,6 +436,12 @@ neither the worktree nor the branch is removed by force: git refuses a dirty
 checkout and refuses an unmerged branch, and those refusals are worth more than
 the tidiness. **It never runs on a schedule** — a reaper would delete the very
 signal that says which runs still want you.
+
+Under `backend: hc` (always on Windows) there is no Herdr TUI to ask, so `cleanup`
+reads `git worktree list` and counts a worktree as open when a live `hc` terminal
+has its folder inside it. It is stricter there: uncommitted changes keep a worktree,
+and a branch counts as landed only when none of its commits is missing from every
+other branch and remote. If `hc` cannot answer, `cleanup` fails and removes nothing.
 
 **What about multi-step chores?** An automation is one prompt on a clock. If your
 chore is a sequence, put the sequence in a

@@ -127,3 +127,24 @@ func (Client) Rm(address string) error { return run(nil, "rm", address, "--json"
 func Available() bool {
 	return exec.Command(hostpath.HCBin(), "server", "status").Run() == nil
 }
+
+// LiveCwds is the current folder of every live terminal, from `hc ls --json`
+// ({"terminals":[{"state":"live","cwd":...}]}). An error means hc could not say.
+func (Client) LiveCwds() ([]string, error) {
+	var ls struct {
+		Terminals []struct {
+			State string `json:"state"`
+			Cwd   string `json:"cwd"`
+		} `json:"terminals"`
+	}
+	if err := run(&ls, "ls", "--json"); err != nil {
+		return nil, err
+	}
+	var dirs []string
+	for _, t := range ls.Terminals {
+		if t.State == "live" && t.Cwd != "" {
+			dirs = append(dirs, t.Cwd)
+		}
+	}
+	return dirs, nil
+}

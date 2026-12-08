@@ -39,6 +39,9 @@ const (
 	// KeptUnmerged: commits that exist nowhere else. Squash-merged branches
 	// land here too, which is the safe direction to be wrong in.
 	KeptUnmerged Verdict = "commits not in the default branch"
+	// KeptDirty: uncommitted changes. Only adapters that can see them (hcRepos)
+	// report it; git itself refuses to remove such a checkout anyway.
+	KeptDirty Verdict = "uncommitted changes"
 )
 
 // Candidate is one run worktree and what should happen to it.
@@ -123,7 +126,16 @@ func (p Plan) Apply(done func(Candidate)) (removed int, err error) {
 }
 
 // Scan classifies every run worktree across the repos the config names.
-func Scan(cfg *config.Config) (Plan, error) { return scan(cfg, gitRepos{}) }
+func Scan(cfg *config.Config) (Plan, error) { return scan(cfg, reposFor(cfg)) }
+
+// reposFor picks the adapter for the backend runs actually use: under hc there
+// is no Herdr TUI server to ask about worktrees.
+func reposFor(cfg *config.Config) repos {
+	if cfg.Backend.Effective() == config.BackendHC {
+		return hcRepos{}
+	}
+	return gitRepos{}
+}
 
 // repos is this package's internal seam: what it needs to know about a
 // checkout, and the one destructive thing it does to one. A fake lets the
@@ -134,6 +146,9 @@ type repos interface {
 	Merged(repo, branch, base string) bool
 	Remove(c Candidate) error
 }
+
+// dirtyChecker is optional: an adapter that can see uncommitted work keeps it.
+type dirtyChecker interface{ Dirty(path string) bool }
 
 // scan visits each repo once, even when several automations share one.
 func scan(cfg *config.Config, r repos) (Plan, error) {
@@ -174,6 +189,9 @@ func scan(cfg *config.Config, r repos) (Plan, error) {
 func verdict(r repos, repo string, w herdr.Worktree, base string) Verdict {
 	if w.OpenWorkspaceID != "" {
 		return KeptOpen
+	}
+	if d, ok := r.(dirtyChecker); ok && d.Dirty(w.Path) {
+		return KeptDirty
 	}
 	if r.Merged(repo, w.Branch, base) {
 		return Removable
