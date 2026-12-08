@@ -2,7 +2,9 @@ package cleanup
 
 import (
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -259,5 +261,171 @@ func TestApplyStopsAtTheFirstRefusal(t *testing.T) {
 	}
 	if len(r.removed) != 1 {
 		t.Errorf("removed %v, want it to have stopped", r.removed)
+	}
+}
+
+// ── the hc adapter ──────────────────────────────────────────────────
+
+// dirtyFake adds what hcRepos knows and gitRepos doesn't: uncommitted work.
+type dirtyFake struct {
+	fakeRepos
+	dirty map[string]bool
+}
+
+func (f *dirtyFake) Dirty(path string) bool { return f.dirty[path] }
+
+func TestScanKeepsDirtyWorktreesWhenTheAdapterCanTell(t *testing.T) {
+	r := &dirtyFake{
+		fakeRepos: fakeRepos{
+			worktrees: map[string][]herdr.Worktree{"/repo": {
+				{Branch: "auto/clean", Path: "/wt/1"},
+				{Branch: "auto/dirty", Path: "/wt/2"},
+			}},
+			merged: map[string]bool{"auto/clean": true, "auto/dirty": true},
+		},
+		dirty: map[string]bool{"/wt/2": true},
+	}
+	plan, err := scan(cfgOf("/repo"), r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Removable) != 1 || plan.Removable[0].Branch != "auto/clean" {
+		t.Fatalf("removable = %+v, want just auto/clean", plan.Removable)
+	}
+	if len(plan.Kept) != 1 || plan.Kept[0].Verdict != KeptDirty {
+		t.Fatalf("kept = %+v, want auto/dirty kept as %q", plan.Kept, KeptDirty)
+	}
+}
+
+func TestReposForFollowsTheEffectiveBackend(t *testing.T) {
+	if _, ok := reposFor(&config.Config{Backend: config.BackendHC}).(hcRepos); !ok {
+		t.Error("backend hc must use hcRepos")
+	}
+	if _, ok := reposFor(&config.Config{Backend: config.BackendHerdr}).(gitRepos); !ok {
+		t.Error("backend herdr must keep gitRepos")
+	}
+}
+
+func TestHCScanFailsAndRemovesNothingWhenHCCannotAnswer(t *testing.T) {
+	// Not knowing which spaces are open must never read as "none are".
+	r := hcRepos{live: func() ([]string, error) { return nil, errors.New("hc: not running") }}
+	plan, err := scan(cfgOf("/repo"), r)
+	if err == nil {
+		t.Fatal("want an error")
+	}
+	if !plan.Empty() {
+		t.Fatalf("plan = %+v, want nothing", plan)
+	}
+}
+
+func TestPathInside(t *testing.T) {
+	cases := []struct {
+		name          string
+		root, p       string
+		windows, want bool
+	}{
+		{"same", "/wt/a", "/wt/a", false, true},
+		{"nested", "/wt/a", "/wt/a/src/x", false, true},
+		{"sibling with shared prefix", "/wt/a", "/wt/ab", false, false},
+		{"unix is case sensitive", "/wt/a", "/wt/A/x", false, false},
+		{"trailing slash", "/wt/a/", "/wt/a/x", false, true},
+		{"windows separators", `C:\wt\a`, `C:\wt\a\src`, true, true},
+		{"windows mixed separators", `C:/wt/a`, `C:\wt\a\src`, true, true},
+		{"windows case", `C:\Wt\A`, `c:\wt\a\src`, true, true},
+		{"windows sibling", `C:\wt\a`, `C:\wt\ab`, true, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := pathInside(c.root, c.p, c.windows); got != c.want {
+				t.Fatalf("pathInside(%q, %q, %v) = %v", c.root, c.p, c.windows, got)
+			}
+		})
+	}
+}
+
+func TestParsePorcelain(t *testing.T) {
+	out := "worktree /repo\nHEAD abc\nbranch refs/heads/main\n\n" +
+		"worktree /wt/1\r\nHEAD def\r\nbranch refs/heads/auto/x\r\n\r\n" +
+		"worktree /wt/2\nHEAD ghi\ndetached\n"
+	got := parsePorcelain(out)
+	if len(got) != 3 || got[1].Branch != "auto/x" || got[1].Path != "/wt/1" ||
+		got[2].Branch != "" || got[0].IsLinkedWorktree || !got[1].IsLinkedWorktree {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+// hcRepo builds the issue's table in a real repo: one worktree per case.
+func hcRepo(t *testing.T) (repo string, wt map[string]string) {
+	t.Helper()
+	repo = t.TempDir()
+	g := func(dir string, args ...string) {
+		t.Helper()
+		a := append([]string{"-C", dir, "-c", "user.email=t@example.com", "-c", "user.name=t"}, args...)
+		if out, err := exec.Command("git", a...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	g(repo, "init", "-b", "main")
+	g(repo, "commit", "--allow-empty", "-m", "base")
+	wt = map[string]string{}
+	for _, b := range []string{"auto/t-1", "auto/t-2", "auto/t-3", "auto/t-4", "auto/t-5", "feat/x"} {
+		dir := t.TempDir()
+		g(repo, "worktree", "add", "-b", b, dir)
+		wt[b] = dir
+	}
+	if err := os.WriteFile(filepath.Join(wt["auto/t-2"], "new.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	g(wt["auto/t-3"], "commit", "--allow-empty", "-m", "only here")
+	g(wt["auto/t-5"], "commit", "--allow-empty", "-m", "shared")
+	g(repo, "branch", "other", "auto/t-5")
+	return repo, wt
+}
+
+func TestHCClassifiesTheIssueTable(t *testing.T) {
+	repo, wt := hcRepo(t)
+	r := hcRepos{live: func() ([]string, error) {
+		return []string{filepath.Join(wt["auto/t-4"], "sub", "dir")}, nil
+	}}
+	plan, err := scan(cfgOf(repo), r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Verdict{}
+	for _, c := range plan.All() {
+		got[c.Branch] = c.Verdict
+	}
+	want := map[string]Verdict{
+		"auto/t-1": Removable,
+		"auto/t-5": Removable,
+		"auto/t-2": KeptDirty,
+		"auto/t-3": KeptUnmerged,
+		"auto/t-4": KeptOpen,
+	}
+	if len(got) != len(want) { // feat/x must not appear
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for b, v := range want {
+		if got[b] != v {
+			t.Errorf("%s: got %q, want %q", b, got[b], v)
+		}
+	}
+
+	removed, err := plan.Apply(nil)
+	if err != nil || removed != 2 {
+		t.Fatalf("removed %d, err %v", removed, err)
+	}
+	// Removed with their branches; "other" and the non-run branch survive.
+	branches, _ := exec.Command("git", "-C", repo, "branch", "--format=%(refname:short)").Output()
+	have := string(branches)
+	for _, b := range []string{"auto/t-1", "auto/t-5"} {
+		if strings.Contains(have, b+"\n") {
+			t.Errorf("%s should be gone:\n%s", b, have)
+		}
+	}
+	for _, b := range []string{"other", "feat/x", "auto/t-2", "auto/t-3", "auto/t-4"} {
+		if !strings.Contains(have, b+"\n") {
+			t.Errorf("%s should remain:\n%s", b, have)
+		}
 	}
 }
