@@ -2,7 +2,7 @@
 
 What changed for someone using the plugin. Dates are release dates.
 
-## Unreleased
+## v0.15.0 — 2026-12-09
 
 ### Added
 
@@ -13,7 +13,7 @@ What changed for someone using the plugin. Dates are release dates.
 
 ### Fixed
 
-- `cleanup` works under `backend: hc` (and on Windows), where it used to fail asking a
+- `cleanup` works under `backend: hc`, where it used to fail asking a
   Herdr server that isn't there. It counts a worktree as open when a live `hc` terminal
   sits inside it, keeps worktrees with uncommitted changes, and removes nothing if `hc`
   cannot answer. Thanks to 3leg0ocat (#36).
