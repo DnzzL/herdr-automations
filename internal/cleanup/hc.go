@@ -44,13 +44,12 @@ func (r hcRepos) Worktrees(repo string) ([]herdr.Worktree, error) {
 	list := parsePorcelain(out)
 	// hc and git may print the same folder differently (Windows 8.3 short
 	// names, symlinks); resolve both sides, or an open space reads as closed.
-	for i := range live {
-		live[i] = resolved(live[i])
-	}
 	for i := range list {
 		root := resolved(list[i].Path)
 		for _, d := range live {
-			if pathInside(root, d, hostIsCaseFolding()) {
+			// Fail closed: a match in either spelling keeps the worktree.
+			if pathInside(root, resolved(d), hostIsCaseFolding()) ||
+				pathInside(list[i].Path, d, hostIsCaseFolding()) {
 				list[i].OpenWorkspaceID = "live terminal"
 				break
 			}
@@ -61,6 +60,8 @@ func (r hcRepos) Worktrees(repo string) ([]herdr.Worktree, error) {
 
 // DefaultBranch is not needed: Merged asks about every branch at once.
 func (hcRepos) DefaultBranch(string) (string, error) { return "", nil }
+
+func (hcRepos) unmergedVerdict() Verdict { return KeptUnique }
 
 func (hcRepos) Merged(repo, branch, _ string) bool { return uniqueCommits(repo, branch) == 0 }
 
@@ -88,11 +89,12 @@ func (hcRepos) Remove(c Candidate) error {
 }
 
 // uniqueCommits counts the commits on branch that no other branch or remote
-// has; -1 when git cannot say.
+// has; -1 when git cannot say. The branch's own remote copy does not count: a
+// pushed run branch with an open PR has landed nowhere yet.
 func uniqueCommits(repo, branch string) int {
 	// --exclude takes the name as --branches sees it, without refs/heads/.
 	out, err := output(repo, "rev-list", "--count", "refs/heads/"+branch, "--not",
-		"--exclude="+branch, "--branches", "--remotes")
+		"--exclude="+branch, "--branches", "--exclude=*/"+branch, "--remotes")
 	if err != nil {
 		return -1
 	}
@@ -123,13 +125,22 @@ func parsePorcelain(out string) []herdr.Worktree {
 	return list
 }
 
-// resolved is p with symlinks and short names expanded; p itself when it no
-// longer exists.
+// resolved is p with symlinks and short names expanded. A path that no longer
+// exists is resolved through its nearest existing parent, so it still lands in
+// the same spelling as the worktree it sits in.
 func resolved(p string) string {
-	if r, err := filepath.EvalSymlinks(p); err == nil {
-		return r
+	rest := ""
+	for cur := p; ; {
+		if r, err := filepath.EvalSymlinks(cur); err == nil {
+			return filepath.Join(r, rest)
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return p
+		}
+		rest = filepath.Join(filepath.Base(cur), rest)
+		cur = parent
 	}
-	return p
 }
 
 func hostIsCaseFolding() bool { return runtime.GOOS == "windows" || runtime.GOOS == "darwin" }

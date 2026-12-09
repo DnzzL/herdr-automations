@@ -39,6 +39,9 @@ const (
 	// KeptUnmerged: commits that exist nowhere else. Squash-merged branches
 	// land here too, which is the safe direction to be wrong in.
 	KeptUnmerged Verdict = "commits not in the default branch"
+	// KeptUnique: hcRepos' wording of the same thing — it asks every branch and
+	// remote, not the default branch.
+	KeptUnique Verdict = "commits on no other branch or remote"
 	// KeptDirty: uncommitted changes. Only adapters that can see them (hcRepos)
 	// report it; git itself refuses to remove such a checkout anyway.
 	KeptDirty Verdict = "uncommitted changes"
@@ -147,6 +150,10 @@ type repos interface {
 	Remove(c Candidate) error
 }
 
+// uniqueVerdict is optional: an adapter that judges "landed" against every
+// branch and remote names the refusal accordingly.
+type uniqueVerdict interface{ unmergedVerdict() Verdict }
+
 // dirtyChecker is optional: an adapter that can see uncommitted work keeps it.
 type dirtyChecker interface{ Dirty(path string) bool }
 
@@ -195,6 +202,9 @@ func verdict(r repos, repo string, w herdr.Worktree, base string) Verdict {
 	}
 	if r.Merged(repo, w.Branch, base) {
 		return Removable
+	}
+	if u, ok := r.(uniqueVerdict); ok {
+		return u.unmergedVerdict()
 	}
 	return KeptUnmerged
 }

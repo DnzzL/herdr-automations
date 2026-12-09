@@ -432,16 +432,18 @@ In the desktop panel it is the "Close workspace" switch in the form (off with
 branch is an ancestor of the default branch, so either it was merged or the agent
 produced no commit at all. Anything with a workspace still open, or commits that
 exist nowhere else, is kept and told why. It prints its verdicts, asks once, and
-neither the worktree nor the branch is removed by force: git refuses a dirty
-checkout and refuses an unmerged branch, and those refusals are worth more than
-the tidiness. **It never runs on a schedule** — a reaper would delete the very
+the worktree is never removed by force — git refuses a dirty checkout — and
+the branch only goes once its commits are shown to be held elsewhere (`git branch -d`
+under the Herdr backend; under hc, a check of every other branch and remote, then
+`-D`). Those refusals are worth more than the tidiness. **It never runs on a schedule** — a reaper would delete the very
 signal that says which runs still want you.
 
 Under `backend: hc` (always on Windows) there is no Herdr TUI to ask, so `cleanup`
 reads `git worktree list` and counts a worktree as open when a live `hc` terminal
 has its folder inside it. It is stricter there: uncommitted changes keep a worktree,
 and a branch counts as landed only when none of its commits is missing from every
-other branch and remote. If `hc` cannot answer, `cleanup` fails and removes nothing.
+other branch and remote — its own pushed copy does not count, so a branch with an
+open PR stays. If `hc` cannot answer, `cleanup` fails and removes nothing.
 
 **What about multi-step chores?** An automation is one prompt on a clock. If your
 chore is a sequence, put the sequence in a

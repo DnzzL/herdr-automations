@@ -388,9 +388,11 @@ func hcRepo(t *testing.T) (repo string, wt map[string]string) {
 
 func TestHCClassifiesTheIssueTable(t *testing.T) {
 	repo, wt := hcRepo(t)
-	r := hcRepos{live: func() ([]string, error) {
-		return []string{filepath.Join(wt["auto/t-4"], "sub", "dir")}, nil
-	}}
+	sub := filepath.Join(wt["auto/t-4"], "sub", "dir")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r := hcRepos{live: func() ([]string, error) { return []string{sub}, nil }}
 	plan, err := scan(cfgOf(repo), r)
 	if err != nil {
 		t.Fatal(err)
@@ -403,7 +405,7 @@ func TestHCClassifiesTheIssueTable(t *testing.T) {
 		"auto/t-1": Removable,
 		"auto/t-5": Removable,
 		"auto/t-2": KeptDirty,
-		"auto/t-3": KeptUnmerged,
+		"auto/t-3": KeptUnique,
 		"auto/t-4": KeptOpen,
 	}
 	if len(got) != len(want) { // feat/x must not appear
@@ -452,4 +454,45 @@ func TestHCOpenWorktreeSeenThroughAnotherSpelling(t *testing.T) {
 		}
 	}
 	t.Fatalf("auto/t-4 must be kept open, plan = %+v", plan)
+}
+
+func TestHCKeepsAWorktreeWhoseLiveCwdNoLongerExists(t *testing.T) {
+	// A terminal's folder deleted under it must not make its worktree look closed.
+	repo, wt := hcRepo(t)
+	gone := filepath.Join(wt["auto/t-1"], "deleted", "dir")
+	r := hcRepos{live: func() ([]string, error) { return []string{gone}, nil }}
+	plan, err := scan(cfgOf(repo), r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range plan.Removable {
+		if c.Branch == "auto/t-1" {
+			t.Fatalf("auto/t-1 has a live terminal inside it, plan = %+v", plan)
+		}
+	}
+}
+
+func TestHCKeepsAPushedButUnmergedBranch(t *testing.T) {
+	// origin/auto/t-3 holds the branch's own commit; that is not "landed".
+	repo, _ := hcRepo(t)
+	remote := t.TempDir()
+	for _, c := range [][]string{
+		{"-C", remote, "init", "--bare", "-b", "main"},
+		{"-C", repo, "remote", "add", "origin", remote},
+		{"-C", repo, "push", "origin", "auto/t-3"},
+	} {
+		if out, err := exec.Command("git", c...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", c, err, out)
+		}
+	}
+	plan, err := scan(cfgOf(repo), hcRepos{live: func() ([]string, error) { return nil, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range plan.Kept {
+		if c.Branch == "auto/t-3" && c.Verdict == KeptUnique {
+			return
+		}
+	}
+	t.Fatalf("auto/t-3 must be kept, plan = %+v", plan)
 }
