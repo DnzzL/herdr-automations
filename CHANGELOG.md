@@ -2,6 +2,15 @@
 
 What changed for someone using the plugin. Dates are release dates.
 
+## Unreleased
+
+### Added
+
+- `env:` sets environment variables for an automation's agent under
+  `backend: hc`, with `$PATH` expanded at launch. It fixes `env: node: No such
+  file or directory` (exit 127) for agents installed through nvm, fnm, volta or
+  asdf (#37).
+
 ## v0.14.0 — 2026-11-21
 
 ### Added

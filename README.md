@@ -186,8 +186,8 @@ with `env: node: No such file or directory` (exit 127). Give the entry an `env:`
 value is passed as-is, and `$PATH` in it is replaced once, at launch, by the scheduler's
 `PATH`. It runs the agent as `env K=V … agent …`, keys sorted. Names can't be empty or
 contain `=` or whitespace, and values are absolute (no `~`). `env:` is refused, as a
-diagnostic on that entry, under `backend: herdr`, with `template:` and on Windows, which
-has no `env` command.
+diagnostic on that entry, under `backend: herdr` and `backend: auto` on macOS and Linux
+(set `backend: hc`), with `template:`, and on Windows, which has no `env` command.
 
 ### Windows (community)
 

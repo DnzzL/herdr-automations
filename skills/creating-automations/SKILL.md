@@ -66,7 +66,8 @@ Exactly one of `prompt` / `workflow` is required.
   agent defaults to. Match the model to the job: a summary or a triage pass is
   not a reason to reach for the most expensive one. Any other kind must use
   `agent_args` — a `model` on those fails to load.
-- `env:` (string map, hc backend only, never on Windows or with `template:`) sets
+- `env:` (string map; needs an explicit `backend: hc` — refused under `herdr` and `auto`
+  on macOS/Linux, so set `backend: hc` — never on Windows or with `template:`) sets
   variables for the agent. Use it when a run exits 127 with `env: node: No such file or
   directory`: `env: {PATH: "/abs/path/to/node/bin:$PATH"}`. `$PATH` expands once at
   launch; no `~`.

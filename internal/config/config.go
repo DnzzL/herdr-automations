@@ -115,7 +115,8 @@ type Automation struct {
 	CloseWorkspace CloseWorkspace `yaml:"close_workspace,omitempty"`
 	// Env is set for the agent's process, on top of hc's own environment:
 	// `env K=V ... agent` in front of the command. "$PATH" in a value stands
-	// for the scheduler's PATH at launch. hc backend only, not on Windows.
+	// for the scheduler's PATH at launch. backend: hc only (not auto), not on
+	// Windows.
 	Env map[string]string `yaml:"env,omitempty"`
 	// Gate is a command (argv, no shell) run in Repo before the run starts:
 	// exit 0 runs it, 75 skips it, anything else fails it (ADR 0014).
@@ -232,7 +233,7 @@ func (a *Automation) validate(backend Backend) error {
 		case goos == "windows":
 			return fmt.Errorf("%s: env needs the env command, which windows does not have", a.Name)
 		case backend != BackendHC:
-			return fmt.Errorf("%s: env requires backend: hc", a.Name)
+			return fmt.Errorf("%s: env requires backend: hc (herdr and auto are refused); set backend: hc", a.Name)
 		case a.Template != "":
 			return fmt.Errorf("%s: env cannot prefix a template; set it in the template's agent", a.Name)
 		}

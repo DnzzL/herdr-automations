@@ -250,11 +250,26 @@ func TestHCProvisionPrefixesTheAgentWithItsEnv(t *testing.T) {
 	f := &fakeHC{}
 	a := hcAutomation()
 	a.Agent, a.Model = "pi", ""
-	a.Env = map[string]string{"PATH": "/n/bin:$PATH", "B": "x y", "A": "1"}
+	a.Env = map[string]string{"PATH": "/n/bin:$PATH", "B": "x y", "A": "1", "-D": "d"}
 	if _, err := newHCTest(f).Provision(a); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(f.argv, "|"); got != "env|A=1|B=x y|PATH=/n/bin:/usr/bin|pi|Triage the issues" {
+	if got := strings.Join(f.argv, "|"); got != "env|--|-D=d|A=1|B=x y|PATH=/n/bin:/usr/bin|pi|Triage the issues" {
 		t.Fatalf("argv %q", got)
+	}
+}
+
+// Only a whole $PATH is the scheduler's PATH; look-alikes are the user's text.
+func TestHCProvisionExpandsOnlyAWholePathToken(t *testing.T) {
+	t.Setenv("PATH", "/usr/bin")
+	f := &fakeHC{}
+	a := hcAutomation()
+	a.Agent, a.Model = "pi", ""
+	a.Env = map[string]string{"X": "$PATH_OLD:$PATHS:${PATH}:$PATH"}
+	if _, err := newHCTest(f).Provision(a); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.argv[2]; got != "X=$PATH_OLD:$PATHS:/usr/bin:/usr/bin" {
+		t.Fatalf("got %q", got)
 	}
 }

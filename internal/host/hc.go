@@ -185,6 +185,9 @@ func hcArgv(a config.Automation) ([]string, error) {
 	return append(envPrefix(a.Env), argv...), nil
 }
 
+// pathToken is a whole $PATH or ${PATH}: $PATH_OLD and $PATHS stay literal.
+var pathToken = regexp.MustCompile(`\$PATH\b|\$\{PATH\}`)
+
 // envPrefix is `env K=V ...` with sorted keys, or nothing. hc run has no
 // --env flag, so the agent is launched through env(1). "$PATH" in a value is
 // this process's PATH, expanded once here.
@@ -197,9 +200,9 @@ func envPrefix(env map[string]string) []string {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	prefix := []string{"env"}
+	prefix := []string{"env", "--"} // so a name starting with - is not a flag
 	for _, k := range keys {
-		v := strings.NewReplacer("${PATH}", os.Getenv("PATH"), "$PATH", os.Getenv("PATH")).Replace(env[k])
+		v := pathToken.ReplaceAllLiteralString(env[k], os.Getenv("PATH"))
 		prefix = append(prefix, k+"="+v)
 	}
 	return prefix
