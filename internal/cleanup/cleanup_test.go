@@ -298,15 +298,42 @@ func TestScanKeepsDirtyWorktreesWhenTheAdapterCanTell(t *testing.T) {
 	}
 }
 
-func TestReposForFollowsTheEffectiveBackend(t *testing.T) {
+func TestReposForFollowsTheBackendRunsActuallyUse(t *testing.T) {
+	cases := []struct {
+		name     string
+		resolved config.Backend
+		wantHC   bool
+	}{
+		{"hc", config.BackendHC, true},
+		{"auto settled to hc (desktop app answering)", config.BackendHC, true},
+		{"auto settled to herdr", config.BackendHerdr, false},
+		{"herdr", config.BackendHerdr, false},
+	}
+	defer func(f func(config.Backend) config.Backend) { resolveBackend = f }(resolveBackend)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			resolveBackend = func(config.Backend) config.Backend { return c.resolved }
+			_, isHC := reposFor(&config.Config{}).(hcRepos)
+			if isHC != c.wantHC {
+				t.Fatalf("hcRepos = %v, want %v", isHC, c.wantHC)
+			}
+		})
+	}
+}
+
+func TestReposForGoesThroughHostResolve(t *testing.T) {
+	// Windows has no Herdr TUI: Effective() is hc whatever the file says.
+	if runtime.GOOS == "windows" {
+		if _, ok := reposFor(&config.Config{Backend: config.BackendHerdr}).(hcRepos); !ok {
+			t.Error("windows must use hcRepos")
+		}
+		return
+	}
+	if _, ok := reposFor(&config.Config{Backend: config.BackendHerdr}).(gitRepos); !ok {
+		t.Error("backend herdr must keep gitRepos")
+	}
 	if _, ok := reposFor(&config.Config{Backend: config.BackendHC}).(hcRepos); !ok {
 		t.Error("backend hc must use hcRepos")
-	}
-	// Windows has no Herdr TUI: Effective() is hc whatever the file says.
-	if runtime.GOOS != "windows" {
-		if _, ok := reposFor(&config.Config{Backend: config.BackendHerdr}).(gitRepos); !ok {
-			t.Error("backend herdr must keep gitRepos")
-		}
 	}
 }
 
@@ -352,7 +379,7 @@ func TestParsePorcelain(t *testing.T) {
 		"worktree /wt/1\r\nHEAD def\r\nbranch refs/heads/auto/x\r\n\r\n" +
 		"worktree /wt/2\nHEAD ghi\ndetached\n"
 	got := parsePorcelain(out)
-	if len(got) != 3 || got[1].Branch != "auto/x" || got[1].Path != "/wt/1" ||
+	if len(got) != 3 || got[1].Branch != "auto/x" || got[1].Path != filepath.FromSlash("/wt/1") ||
 		got[2].Branch != "" || got[0].IsLinkedWorktree || !got[1].IsLinkedWorktree {
 		t.Fatalf("got %+v", got)
 	}

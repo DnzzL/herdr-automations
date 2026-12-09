@@ -20,6 +20,7 @@ import (
 
 	"github.com/DnzzL/herdr-automations/internal/config"
 	"github.com/DnzzL/herdr-automations/internal/herdr"
+	"github.com/DnzzL/herdr-automations/internal/host"
 )
 
 // BranchPrefix marks the branches runs create; anything else in the repo is
@@ -131,10 +132,14 @@ func (p Plan) Apply(done func(Candidate)) (removed int, err error) {
 // Scan classifies every run worktree across the repos the config names.
 func Scan(cfg *config.Config) (Plan, error) { return scan(cfg, reposFor(cfg)) }
 
+// resolveBackend settles auto the way runs do; a variable so a test can say
+// whether the desktop app answers.
+var resolveBackend = host.Resolve
+
 // reposFor picks the adapter for the backend runs actually use: under hc there
 // is no Herdr TUI server to ask about worktrees.
 func reposFor(cfg *config.Config) repos {
-	if cfg.Backend.Effective() == config.BackendHC {
+	if resolveBackend(cfg.Backend) == config.BackendHC {
 		return hcRepos{}
 	}
 	return gitRepos{}
