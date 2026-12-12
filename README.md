@@ -167,6 +167,17 @@ With the TUI plugin installed too, `install-cli` ([below](#terminal-tui)) alread
 panel finds it; skip the `ln -s`. Without the TUI the shim has no Herdr to ask, hence
 the link.
 
+**Other machines.** The panel also shows every machine the app is connected to that has
+herdr-automations: install it there as above (the `cp` of the panel is only needed
+where the app runs) and the machine appears within half a minute. Each machine keeps
+its own `automations.yaml`, history and scheduler, so what is scheduled on an always-on
+server runs while this computer sleeps; the panel reads and edits it through
+herdr-core on that machine. With more than one machine, automations are grouped by
+machine and the form asks where a new one runs. There the repo is typed, as the folder
+picker only browses this computer. herdr-core on a server often starts agents without
+`~/.local/bin` on its PATH; if a run fails with `start claude: … spawn_failed`, give the
+entry `env: {PATH: "$PATH"}` (below).
+
 Under `backend: hc`, a run needs an agent that takes its prompt as an argument and
 reports its state to herdr-core, or a finished run can't be told from a stuck one:
 `claude`, `pi` and `copilot` (measured), `codex` (assumed, untested). `copilot` gets its

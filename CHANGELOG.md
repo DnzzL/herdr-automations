@@ -2,6 +2,17 @@
 
 What changed for someone using the plugin. Dates are release dates.
 
+## Unreleased
+
+### Added
+
+- The desktop panel shows the automations of every machine the app is connected to,
+  not only this computer's. Install herdr-automations on a server and its automations,
+  runs and scheduler appear in the panel, grouped by machine, with Run now, Pause,
+  Edit and Delete working there. A new automation picks its machine in the form.
+  Each machine still has its own config and scheduler, so a server's automations run
+  while the computer with the app is asleep or off.
+
 ## v0.15.0 — 2026-12-09
 
 ### Added
