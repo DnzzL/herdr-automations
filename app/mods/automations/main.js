@@ -6,7 +6,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
-import { exec, hc, home, theme, terminals, spaces, run, notify, pickFolder, watchFolder, knownAgents } from "herdr";
+import { exec, hc, home, theme, settings, terminals, spaces, run, notify, pickFolder, watchFolder, knownAgents } from "herdr";
 
 const PRESETS = [
   ["Hourly", "0 * * * *"],
@@ -26,6 +26,10 @@ const WINDOWS_MAX_COMMAND_LINE = 32767; // characters, the terminating NUL inclu
 // Upper bound of the Windows command line exec builds from argv: each argument
 // quoted, each " or \ possibly escaped by a backslash, a space between.
 const commandLineLength = (argv) => argv.reduce((n, a) => n + a.length + (a.match(/["\\]/g)?.length ?? 0) + 3, 0);
+// The detail view's prompt is cut to this height (about eight lines) until
+// opened, so a long prompt doesn't push the history out of sight.
+const PROMPT_MAX_H = 150;
+const FADE = ["22", "55", "99", "dd"]; // alpha steps over the cut edge, top to bottom
 
 const human = (cron) => PRESETS.find(([, c]) => c === cron)?.[0] ?? cron;
 const tilde = (p) => (p && p.startsWith(home()) ? "~" + p.slice(home().length) : p ?? "");
@@ -341,7 +345,7 @@ export default class Automations extends View {
         .child(kv("Runs in", WORKSPACES.find(([w]) => w === a.workspace)?.[1] ?? a.workspace))
         .child(kv("Closes", a.close_workspace === "on-success" ? "after a successful run" : "stays open"))
         .child(kv(a.template ? "Template" : "Agent", a.template || `${a.agent}${a.model ? " · " + a.model : ""}`)))
-      .child(div().p(8).rounded(7).bg(t.raised).text_size(12).text_color(t.muted).child(a.prompt || a.workflow || ""))
+      .child(this.promptBlock(a.name, a.prompt || a.workflow || "", t))
       .child(div().pt(4).text_size(11).font_semibold().text_color(t.dim).child("HISTORY"))
       .children(runs.length ? runs.map((r) => h_flex().id(`h-${r.run_id}`).gap(8).px(6).py(4).rounded(6).items_center().cursor_pointer()
         .hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.open(r, cx))
@@ -349,6 +353,35 @@ export default class Automations extends View {
         .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.muted).child(r.error || (r.seconds ? duration(r.seconds) : "")))
         .child(div().flex_none().text_size(11).text_color(t.dim).child(ago(r.at))))
         : [div().text_size(12).text_color(t.dim).child("No runs yet.")]);
+  }
+
+  // The prompt, cut to PROMPT_MAX_H with a fade until opened. Its text is
+  // measured at full height, so "Show more" appears only when something is
+  // hidden, and again after the panel is resized. One prompt is open at a
+  // time; another automation's opens collapsed.
+  promptBlock(key, text, t) {
+    const open = this.promptOpen === key;
+    const long = this.promptHeight?.key === key && this.promptHeight.height > PROMPT_MAX_H;
+    const toggle = (cx) => { this.promptOpen = open ? null : key; cx.notify(); };
+    const cut = long && !open;
+    return v_flex().gap(4)
+      .child(v_flex().id("d-prompt").relative().rounded(7).bg(t.raised).overflow_hidden()
+        .when(!open, (el) => el.max_h(PROMPT_MAX_H))
+        .when(cut, (el) => el.cursor_pointer().on_click((_e, cx) => toggle(cx)))
+        .child(div().id("d-prompt-text").flex_none().p(8).text_size(12).text_color(t.muted)
+          .on_size_change((size, cx) => {
+            // Window px; max_h is in the script's, which differ by the app's zoom.
+            const height = size.height / (Number(settings().zoom) || 1), was = this.promptHeight;
+            if (was?.key === key && Math.abs(was.height - height) < 0.5) return;
+            this.promptHeight = { key, height };
+            cx.notify();
+          })
+          .child(text))
+        .when(cut, (el) => el.child(v_flex().absolute().left_0().right_0().bottom_0()
+          .children(FADE.map((alpha) => div().h(6).bg(t.raised + alpha))))))
+      .when(long, (el) => el.child(div().id("d-prompt-toggle").text_size(11).text_color(t.dim).cursor_pointer()
+        .hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => toggle(cx))
+        .child(open ? "Show less" : "Show more")));
   }
 
   renderForm(t, cx) {
