@@ -2,6 +2,14 @@
 
 What changed for someone using the plugin. Dates are release dates.
 
+## Unreleased
+
+### Changed
+
+- In the desktop panel, a long prompt in an automation's detail view is cut to
+  about eight lines with "Show more", so the run history stays in sight. Short
+  prompts show in full as before.
+
 ## v0.15.0 — 2026-12-09
 
 ### Added

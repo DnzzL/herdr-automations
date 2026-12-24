@@ -50,7 +50,9 @@ top to bottom:
     load follow on an `ansi1` 9% tint with their message.
   - **Detail.** Dot and name (15px semibold); buttons `Run now` (solid), `Pause` /
     `Resume`, `Edit`, `Delete` (`ansi1` text). Key–value rows (78px `dim` keys):
-    Schedule, Next, Repo, Runs in, Closes, Agent. The prompt on a `raised` block. `HISTORY`:
+    Schedule, Next, Repo, Runs in, Closes, Agent. The prompt on a `raised` block,
+    cut to 150px with a fade and "Show more" (11px `dim`) below when longer;
+    opened, "Show less". `HISTORY`:
     status (66px, colored), error or duration, "3h ago".
   - **Form.** "New automation" or "Edit <name>". Fields, each under an 11px label:
     NAME; SCHEDULE as pills (Hourly, Every morning, Weekdays 9:00, Mondays 9:00,
@@ -77,6 +79,9 @@ top to bottom:
   appears as a new space.
 - **Switch**: `pause --all` / `resume --all`. **Pause** in detail: `pause <name>`.
 - **Delete** asks once: the button turns into "Confirm delete".
+- **Prompt**: its text is measured (`on_size_change`, divided by `settings().zoom`)
+  so "Show more" shows only when the cut hides something. Clicking the cut prompt
+  or "Show more" opens it; another automation's prompt starts cut.
 - **Form**: every keystroke or pill re-runs `put --dry-run`, last answer wins;
   `Save` runs `put` (with `--original <name>` when editing) and opens the detail.
   `put` replaces only the keys it is sent, so the form sends every field it shows,
