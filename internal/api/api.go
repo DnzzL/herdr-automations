@@ -9,6 +9,7 @@ import (
 	"github.com/DnzzL/herdr-automations/internal/config"
 	"github.com/DnzzL/herdr-automations/internal/daemon"
 	"github.com/DnzzL/herdr-automations/internal/history"
+	"github.com/DnzzL/herdr-automations/internal/hostpath"
 )
 
 // Listing is `ls --json`.
@@ -34,6 +35,7 @@ type Automation struct {
 	Agent          string                `json:"agent,omitempty"`
 	Model          string                `json:"model,omitempty"`
 	Template       string                `json:"template,omitempty"`
+	TemplateFile   string                `json:"template_file,omitempty"`
 	Prompt         string                `json:"prompt,omitempty"`
 	Workflow       string                `json:"workflow,omitempty"`
 	MCPConfig      string                `json:"mcp_config,omitempty"`
@@ -90,6 +92,7 @@ func List() (Listing, error) {
 		}
 		if a.Template != "" {
 			entry.Agent = "" // the default filled in at load; a template brings its own
+			entry.TemplateFile = hostpath.TemplateFile(a.Template)
 		}
 		if sched, err := config.CronParser.Parse(a.Cron); err == nil {
 			entry.Next = sched.Next(now)

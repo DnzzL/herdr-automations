@@ -126,6 +126,14 @@ export default class Automations extends View {
     });
   }
 
+  copy(text, cx) {
+    cx.write_to_clipboard(text);
+    this.copied = text;
+    cx.notify();
+    this.copiedTimer?.cancel();
+    this.copiedTimer = cx.timer.after(1500, (cx) => { this.copied = null; cx.notify(); });
+  }
+
   open(run_, cx) {
     if (!run_.seen && FINISHED.has(run_.status)) this.act(cx, ["seen", run_.run_id]);
     if (run_.terminal && this.live(run_.terminal)) run("pane.focus", { terminal: run_.terminal });
@@ -322,6 +330,8 @@ export default class Automations extends View {
     if (!a) return div().p(14).text_color(t.dim).child("This automation is gone.");
     const runs = this.runs.filter((r) => r.automation === a.name && r.status !== "scheduled").slice(0, 30);
     const kv = (k, v) => h_flex().gap(8).text_size(12).child(div().w(78).flex_none().text_color(t.dim).child(k)).child(div().flex_1().min_w(0).truncate().child(v || "—"));
+    const pathRow = (k, path) => kv(k, tilde(path)).items_center()
+      .child(this.button(`d-copy-${k}`, this.copied === path ? "Copied" : "Copy", t, (cx) => this.copy(path, cx), { h: 20, px: 6 }));
     const deleting = this.deleting === a.name;
     return v_flex().p(14).gap(10)
       .child(h_flex().gap(8).items_center().child(this.dot(a, t)).child(div().flex_1().min_w(0).truncate().text_size(15).font_semibold().child(a.name)))
@@ -340,7 +350,9 @@ export default class Automations extends View {
         .child(kv("Repo", tilde(a.repo)))
         .child(kv("Runs in", WORKSPACES.find(([w]) => w === a.workspace)?.[1] ?? a.workspace))
         .child(kv("Closes", a.close_workspace === "on-success" ? "after a successful run" : "stays open"))
-        .child(kv(a.template ? "Template" : "Agent", a.template || `${a.agent}${a.model ? " · " + a.model : ""}`)))
+        .child(kv(a.template ? "Template" : "Agent", a.template || `${a.agent}${a.model ? " · " + a.model : ""}`))
+        .when(Boolean(a.template_file), (el) => el.child(pathRow("Template file", a.template_file)))
+        .child(pathRow("Config file", this.list.config)))
       .child(div().p(8).rounded(7).bg(t.raised).text_size(12).text_color(t.muted).child(a.prompt || a.workflow || ""))
       .child(div().pt(4).text_size(11).font_semibold().text_color(t.dim).child("HISTORY"))
       .children(runs.length ? runs.map((r) => h_flex().id(`h-${r.run_id}`).gap(8).px(6).py(4).rounded(6).items_center().cursor_pointer()

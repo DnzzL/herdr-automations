@@ -2,6 +2,14 @@
 
 What changed for someone using the plugin. Dates are release dates.
 
+## Unreleased
+
+### Added
+
+- The desktop panel's detail view shows the path of `automations.yaml` and, for
+  an automation that uses a template, of the template file, each with a "Copy"
+  button.
+
 ## v0.15.0 — 2026-12-09
 
 ### Added

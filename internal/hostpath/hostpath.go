@@ -74,6 +74,26 @@ func HCBin() string {
 	return "hc"
 }
 
+// TemplateFile locates the file behind an hc template, or "" when it is not
+// where we look. `hc templates` names templates but not their files, so this
+// mirrors herdr-core's layout; an unconfirmed guess would send someone to edit
+// a file hc never reads.
+func TemplateFile(name string) string {
+	home, _ := os.UserHomeDir()
+	base := filepath.Join(home, ".config")
+	if d := os.Getenv("APPDATA"); goos == "windows" && d != "" {
+		base = d
+	}
+	if d := os.Getenv("XDG_CONFIG_HOME"); d != "" {
+		base = d
+	}
+	path := filepath.Join(base, "herdr-core", "templates", name+".md")
+	if info, err := os.Stat(path); err != nil || info.IsDir() {
+		return ""
+	}
+	return path
+}
+
 // usable reports whether path is something we could actually execute. Go
 // reports no exec bits on Windows, where a file that exists is the best sign.
 func usable(path string) bool {

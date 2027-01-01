@@ -50,7 +50,9 @@ top to bottom:
     load follow on an `ansi1` 9% tint with their message.
   - **Detail.** Dot and name (15px semibold); buttons `Run now` (solid), `Pause` /
     `Resume`, `Edit`, `Delete` (`ansi1` text). Key–value rows (78px `dim` keys):
-    Schedule, Next, Repo, Runs in, Closes, Agent. The prompt on a `raised` block. `HISTORY`:
+    Schedule, Next, Repo, Runs in, Closes, Agent (or Template), Template file (only when
+    `ls --json` gives a `template_file`), Config file; the two file rows end in a 20px
+    `Copy` button. The prompt on a `raised` block. `HISTORY`:
     status (66px, colored), error or duration, "3h ago".
   - **Form.** "New automation" or "Edit <name>". Fields, each under an 11px label:
     NAME; SCHEDULE as pills (Hourly, Every morning, Weekdays 9:00, Mondays 9:00,
@@ -77,6 +79,8 @@ top to bottom:
   appears as a new space.
 - **Switch**: `pause --all` / `resume --all`. **Pause** in detail: `pause <name>`.
 - **Delete** asks once: the button turns into "Confirm delete".
+- **Copy** puts the absolute path on the clipboard, though the row shows `~`; the
+  button reads "Copied" for 1.5s.
 - **Form**: every keystroke or pill re-runs `put --dry-run`, last answer wins;
   `Save` runs `put` (with `--original <name>` when editing) and opens the detail.
   `put` replaces only the keys it is sent, so the form sends every field it shows,
