@@ -103,6 +103,35 @@ func writeExe(t *testing.T, path string) string {
 	return path
 }
 
+// The panel offers this path to copy, so it follows herdr-core's folder on each
+// platform and stays empty rather than name a file that is not there.
+func TestTemplateFileFollowsHerdrCoresConfigFolder(t *testing.T) {
+	for _, tc := range []struct{ name, platform, from string }{
+		{"default", "linux", "home"},
+		{"XDG_CONFIG_HOME", "linux", "xdg"},
+		{"APPDATA on Windows", "windows", "appdata"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			onPlatform(t, tc.platform)
+			home, xdg, appdata := bareHost(t), t.TempDir(), t.TempDir()
+			t.Setenv("APPDATA", appdata)
+			t.Setenv("XDG_CONFIG_HOME", "")
+			if tc.from == "xdg" {
+				t.Setenv("XDG_CONFIG_HOME", xdg)
+			}
+			base := map[string]string{"home": filepath.Join(home, ".config"), "xdg": xdg, "appdata": appdata}[tc.from]
+
+			if got := TemplateFile("triage"); got != "" {
+				t.Fatalf("TemplateFile() = %q before the file exists, want nothing", got)
+			}
+			want := writeExe(t, filepath.Join(base, "herdr-core", "templates", "triage.md"))
+			if got := TemplateFile("triage"); got != want {
+				t.Fatalf("TemplateFile() = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 // launchd hands a service PATH=/usr/bin:/bin. The app installs hc in
 // ~/.local/bin, so a bare "hc" would not resolve from the daemon.
 func TestHCBinFindsTheAppInstallUnderABarePath(t *testing.T) {
